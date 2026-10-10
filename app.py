@@ -36,28 +36,31 @@ st.markdown("""
 
 # ── HEADER ────────────────────────────────────────────────────────
 st.markdown('<p class="title-grad">🤖 Autonomous Python Coding Agent</p>', unsafe_allow_html=True)
-st.markdown("**Core 5-Node LangGraph Pipeline** · Autonomous Planning · Code Generation · Subprocess Execution · Self-Healing Debugger")
+st.markdown("**Autonomous LangGraph Pipeline** · AST Validation · Automated Test Generation · ChromaDB Vector Memory · Self-Healing Debugger")
 st.divider()
 
 # ── SIDEBAR ───────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("### ⚙️ Pipeline Nodes")
     st.markdown("""
-1. 📋 **Planner** — Breaks task into technical specifications
-2. 💻 **Coder** — Generates typed Python code
-3. 🧪 **Tester** — Runs code in isolated subprocess
-4. 🔧 **Debugger** — Self-heals errors with feedback loop
-5. 📖 **Explainer** — Delivers documented solution
+1. 📋 **Planner** — Technical specification blueprint
+2. 💻 **Coder** — Generates typed code (queries ChromaDB memory)
+3. 🌳 **AST Validator** — Pre-run syntax & import verification
+4. 🧬 **Test Generator** — Creates assert-based unit tests
+5. 🧪 **Tester** — Runs code & test suite in subprocess
+6. 🔧 **Debugger** — Self-heals & stores fixes in ChromaDB
+7. 📖 **Explainer** — Delivers documented solution
     """)
     st.divider()
-    st.markdown("### 💡 Core Capabilities")
+    st.markdown("### 🧠 Key Capabilities")
     st.markdown("""
-- **Autonomous Error Recovery**: Code failures automatically trigger diagnosis and patching (up to 3 retries).
-- **Subprocess Isolation**: Runs code in a sandboxed subprocess to detect runtime errors.
-- **Explainability**: Code is accompanied by algorithm design and complexity notes.
+- **AST Pre-Validation**: Intercepts syntax bugs and hallucinated imports before runtime.
+- **Auto-Generated Tests**: Generates dedicated assertion suites covering edge cases.
+- **Persistent Bug Memory**: ChromaDB stores `(error, fix)` patterns to prevent repeating mistakes.
+- **Autonomous Recovery**: Re-routes runtime failures through the debugger up to 3 times.
     """)
     st.divider()
-    st.markdown("Built with `LangGraph` · `Groq` · `Streamlit`")
+    st.markdown("Built with `LangGraph` · `Groq` · `ChromaDB` · `Streamlit`")
 
 
 # ── HELPERS ───────────────────────────────────────────────────────
@@ -73,16 +76,18 @@ def node_card(icon: str, name: str, status: str, detail: str = ""):
 
 def initial_state(task_text: str):
     return {
-        "task":        task_text,
-        "plan":        "",
-        "code":        "",
-        "test_result": "",
-        "error":       "",
-        "fixed_code":  "",
-        "final_code":  "",
-        "explanation": "",
-        "retries":     0,
-        "passed":      False,
+        "task":            task_text,
+        "plan":            "",
+        "code":            "",
+        "test_result":     "",
+        "error":           "",
+        "fixed_code":      "",
+        "final_code":      "",
+        "explanation":     "",
+        "retries":         0,
+        "passed":          False,
+        "ast_valid":       False,
+        "generated_tests": "",
     }
 
 
@@ -142,9 +147,9 @@ if run_btn and task:
         st.markdown("#### 💬 Active Task")
         st.info(task)
 
-    with st.spinner("🤖 Agent is designing, testing, and verifying code (~10-25 seconds)..."):
+    with st.spinner("🤖 Agent is planning, validating AST, generating tests, and verifying code..."):
         try:
-            result = graph.invoke(initial_state(task), {"recursion_limit": 25})
+            result = graph.invoke(initial_state(task), {"recursion_limit": 30})
             success = True
         except Exception as e:
             st.error(f"❌ Agent execution error: {e}")
@@ -154,26 +159,31 @@ if run_btn and task:
     if success and result:
         final_code = result.get("final_code") or result.get("code", "")
         passed     = result.get("passed", False)
+        ast_ok     = result.get("ast_valid", False)
+        tests      = result.get("generated_tests", "")
         retries    = result.get("retries", 0)
 
         # Render Node Cards
         with col_status:
-            node_card("📋", "Planner",   "pass", "Blueprint generated")
-            node_card("💻", "Coder",     "pass", f"{len(final_code.splitlines())} lines written")
-            node_card("🧪", "Tester",    "pass" if passed else "fail", "Passed execution" if passed else f"Failed ({retries} retries)")
+            node_card("📋", "Planner",        "pass", "Blueprint generated")
+            node_card("💻", "Coder",          "pass", f"{len(final_code.splitlines())} lines written")
+            node_card("🌳", "AST Validator",  "pass" if ast_ok else "fail", "Syntax & imports valid" if ast_ok else "Syntax error")
+            node_card("🧬", "Test Generator", "pass" if tests else "skip", f"{tests.count('def test_')} unit tests created")
+            node_card("🧪", "Tester",         "pass" if passed else "fail", "All tests passed" if passed else f"Failed ({retries} retries)")
             if retries > 0:
-                node_card("🔧", "Debugger",  "pass" if passed else "fail", f"Attempted {retries} fix(es)")
+                node_card("🔧", "Debugger",   "pass" if passed else "fail", f"Attempted {retries} fix(es)")
             else:
-                node_card("🔧", "Debugger",  "skip", "No bugs encountered")
-            node_card("📖", "Explainer", "pass", "Documentation ready")
+                node_card("🔧", "Debugger",   "skip", "No bugs encountered")
+            node_card("📖", "Explainer",      "pass", "Documentation ready")
 
         # Summary Metrics
         st.divider()
         st.markdown("### 📈 Execution Summary")
-        m1, m2, m3 = st.columns(3)
+        m1, m2, m3, m4 = st.columns(4)
         m1.metric("Execution Status", "✅ Success" if passed else "❌ Incomplete")
-        m2.metric("Self-Healing Retries", f"{retries} / 3")
-        m3.metric("Code Size", f"{len(final_code.splitlines())} lines")
+        m2.metric("AST Syntax", "✅ Valid" if ast_ok else "❌ Failed")
+        m3.metric("Self-Healing Retries", f"{retries} / 3")
+        m4.metric("Code Size", f"{len(final_code.splitlines())} lines")
 
         # Final Code
         st.divider()
@@ -183,6 +193,12 @@ if run_btn and task:
         # Expanders
         with st.expander("📋 View Architecture Plan"):
             st.markdown(result.get("plan", "No plan recorded."))
+
+        with st.expander("🧬 View Generated Test Suite"):
+            if tests:
+                st.code(tests, language="python")
+            else:
+                st.info("No generated tests captured.")
 
         with st.expander("🧪 View Test Output"):
             test_out = result.get("test_result", "")
@@ -212,7 +228,7 @@ elif run_btn and not task:
 st.divider()
 st.markdown(
     "<center style='color:#666;font-size:13px'>"
-    "Autonomous Python Coding Agent &nbsp;·&nbsp; Powered by LangGraph & Groq"
+    "Autonomous Python Coding Agent &nbsp;·&nbsp; Powered by LangGraph, Groq & ChromaDB"
     "</center>",
     unsafe_allow_html=True
 )

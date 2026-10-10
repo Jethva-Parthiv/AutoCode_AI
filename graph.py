@@ -19,31 +19,47 @@ os.environ["GROQ_API_KEY"] = _groq_key
 
 from langgraph.graph import StateGraph, END
 from state import State
-from nodes import planner, coder, tester, debugger, explainer
-from edges import route_after_test
+from nodes import (
+    planner, coder, ast_validator, test_generator,
+    tester, debugger, explainer
+)
+from edges import route_after_ast, route_after_test
 
 
 # ── BUILD GRAPH ───────────────────────────────────────────────────
 def build_graph():
     builder = StateGraph(State)
 
-    # 1. Register Nodes
-    builder.add_node("planner",   planner)
-    builder.add_node("coder",     coder)
-    builder.add_node("tester",    tester)
-    builder.add_node("debugger",  debugger)
-    builder.add_node("explainer", explainer)
+    # 1. Register 7 Nodes
+    builder.add_node("planner",        planner)
+    builder.add_node("coder",          coder)
+    builder.add_node("ast_validator",  ast_validator)
+    builder.add_node("test_generator", test_generator)
+    builder.add_node("tester",         tester)
+    builder.add_node("debugger",       debugger)
+    builder.add_node("explainer",      explainer)
 
     # 2. Set Entry Point
     builder.set_entry_point("planner")
 
     # 3. Fixed Edges
-    builder.add_edge("planner",   "coder")
-    builder.add_edge("coder",     "tester")
-    builder.add_edge("debugger",  "tester")
-    builder.add_edge("explainer", END)
+    builder.add_edge("planner",        "coder")
+    builder.add_edge("coder",          "ast_validator")
+    builder.add_edge("test_generator", "tester")
+    builder.add_edge("debugger",       "ast_validator")
+    builder.add_edge("explainer",      END)
 
     # 4. Conditional Edges
+    builder.add_conditional_edges(
+        "ast_validator",
+        route_after_ast,
+        {
+            "test_generator": "test_generator",
+            "debugger":       "debugger",
+            "__end__":        END
+        }
+    )
+
     builder.add_conditional_edges(
         "tester",
         route_after_test,
@@ -63,16 +79,18 @@ graph = build_graph()
 # ── INITIAL STATE HELPER ──────────────────────────────────────────
 def get_initial_state(task: str) -> dict:
     return {
-        "task":        task,
-        "plan":        "",
-        "code":        "",
-        "test_result": "",
-        "error":       "",
-        "fixed_code":  "",
-        "final_code":  "",
-        "explanation": "",
-        "retries":     0,
-        "passed":      False,
+        "task":            task,
+        "plan":            "",
+        "code":            "",
+        "test_result":     "",
+        "error":           "",
+        "fixed_code":      "",
+        "final_code":      "",
+        "explanation":     "",
+        "retries":         0,
+        "passed":          False,
+        "ast_valid":       False,
+        "generated_tests": "",
     }
 
 
@@ -83,7 +101,7 @@ if __name__ == "__main__":
     print(f"🎯 Running Task: {test_task}")
     print("="*60)
 
-    result = graph.invoke(get_initial_state(test_task), {"recursion_limit": 25})
+    result = graph.invoke(get_initial_state(test_task), {"recursion_limit": 30})
 
     print(f"\n{'='*60}")
     print("💻 Final Code:")
@@ -91,5 +109,7 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print("📖 Explanation:")
     print(result.get("explanation"))
-    print(f"\n🔄 Total Debug Retries: {result.get('retries', 0)}")
-    print(f"✅ Execution Passed: {result.get('passed', False)}")
+    print(f"\n🌳 AST Valid:           {result.get('ast_valid', False)}")
+    print(f"🧬 Generated Tests:      {bool(result.get('generated_tests'))}")
+    print(f"🔄 Total Debug Retries: {result.get('retries', 0)}")
+    print(f"✅ Execution Passed:    {result.get('passed', False)}")

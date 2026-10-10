@@ -1,51 +1,68 @@
 # 🤖 Autonomous Python Coding Agent
 
-> An autonomous, self-healing Python coding agent built using **LangGraph**, **Groq** (`openai/gpt-oss-120b`), and **Streamlit**.
+> An autonomous, self-healing Python coding agent built using **LangGraph**, **Groq** (`openai/gpt-oss-120b`), **ChromaDB**, and **Streamlit**.
 
 ---
 
 ## 🌟 Overview
 
-Writing code with a single LLM prompt often produces subtle syntax issues or runtime exceptions that require manual human correction.
+Writing code with a single LLM prompt often produces subtle syntax issues, hallucinated module imports, or runtime exceptions that require manual human intervention.
 
-This project uses a **multi-agent state machine** built on LangGraph to coordinate specialized nodes that plan, write, test, diagnose, and explain Python code autonomously. If execution fails, the agent self-heals by routing errors directly to a dedicated debugging node.
+This project coordinates specialized nodes in a **LangGraph state machine** to plan, write, statically validate, auto-generate tests, execute, and explain Python code autonomously. It features **AST pre-validation** to catch errors before execution and **ChromaDB vector memory** to remember past bug fixes so the agent never repeats mistakes.
 
 ---
 
 ## 🏗️ Architecture
 
 ```
-        ┌────────────────┐
-        │  1. 📋 Planner │
-        └───────┬────────┘
-                │
-                ▼
-        ┌────────────────┐
-        │  2. 💻 Coder   │
-        └───────┬────────┘
-                │
-                ▼
-        ┌────────────────┐           (Fail & Retries < 3)
-        │  3. 🧪 Tester  ├───────────────────────────────┐
-        └───────┬────────┘                               │
-                │                                        ▼
-                │ (Pass or Retries >= 3)         ┌───────────────┐
-                │                                │ 4. 🔧 Debugger│
-                ▼                                └───────┬───────┘
-        ┌────────────────┐                               │
-        │ 5. 📖 Explainer│◄──────────────────────────────┘
-        └───────┬────────┘          (Loop back to Tester)
-                │
-                ▼
-             [ END ]
+               ┌────────────────┐
+               │  1. 📋 Planner │
+               └───────┬────────┘
+                       │
+                       ▼
+               ┌────────────────┐
+        ┌─────►│  2. 💻 Coder   │
+        │      └───────┬────────┘
+        │              │
+        │              ▼
+        │      ┌────────────────┐           (Fail)
+        │      │3. 🌳 AST Check ├───────────────────────┐
+        │      └───────┬────────┘                       │
+        │              │ (Pass)                         │
+        │              ▼                                │
+        │      ┌────────────────┐                       │
+        │      │4. 🧬 Test Gen  │                       │
+        │      └───────┬────────┘                       │
+        │              │                                │
+        │              ▼                                │
+        │      ┌────────────────┐           (Fail)      │
+        │      │  5. 🧪 Tester  ├───────────────────────┤
+        │      └───────┬────────┘                       │
+        │              │ (Pass)                         ▼
+        │              │                        ┌───────────────┐
+        │              │                        │ 6. 🔧 Debugger│
+        │              │                        └───────┬───────┘
+        │              │                                │ (Store fix in ChromaDB
+        │              │                                │  & loop to AST Check)
+        │              │◄───────────────────────────────┘
+        │              │
+        │              ▼
+        │      ┌────────────────┐
+        └──────┤ 7. 📖 Explainer│
+               └───────┬────────┘
+                       │
+                       ▼
+                    [ END ]
 ```
 
 ### Pipeline Nodes:
 1. **📋 Planner**: Analyzes task requirements, defines inputs/outputs, edge cases, and architectural steps.
-2. **💻 Coder**: Implements type-hinted, documented Python code according to the blueprint.
-3. **🧪 Tester**: Executes code inside an isolated subprocess and validates runtime exit codes and stdout.
-4. **🔧 Debugger**: Diagnoses traceback errors, applies targeted patches, and loops back to the tester (up to 3 retries).
-5. **📖 Explainer**: Reviews working code, formats final outputs, and explains algorithmic complexity and usage.
+2. **💻 Coder**: Implements type-hinted, documented Python code, referencing ChromaDB memory for past fixes.
+3. **🌳 AST Validator**: Parses abstract syntax trees to detect syntax errors and hallucinated imports before code is run.
+4. **🧬 Test Generator**: Autonomously writes comprehensive assertion suites covering normal cases, edge cases, and boundaries.
+5. **🧪 Tester**: Executes the code and auto-generated tests in an isolated subprocess.
+6. **🔧 Debugger**: Diagnoses traceback errors, applies targeted patches, and indexes bug-fix pairs into ChromaDB.
+7. **📖 Explainer**: Formats final outputs and explains algorithmic complexity and usage.
 
 ---
 
@@ -97,9 +114,9 @@ python graph.py
 ```
 ├── app.py            # Streamlit interactive web dashboard
 ├── graph.py          # LangGraph graph builder and orchestration
-├── nodes.py          # Implementations of agent nodes
-├── edges.py          # Conditional routing logic for test evaluation
+├── nodes.py          # Implementations of agent nodes & ChromaDB memory
+├── edges.py          # Conditional routing logic (AST & test evaluation)
 ├── state.py          # TypedDict schema defining graph state
-├── requirements.txt  # Project dependencies
+├── requirements.txt  # Project dependencies (including ChromaDB)
 └── README.md         # Project documentation
 ```
