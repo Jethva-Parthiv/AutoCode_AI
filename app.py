@@ -23,7 +23,7 @@ st.markdown("""
     }
     .node-pass { border-left-color: #00cc88; }
     .node-fail { border-left-color: #ff4444; }
-    .node-skip { border-left-color: #888888; }
+    .node-skip { border-left-color: #ffaa00; }
     .title-grad {
         background: linear-gradient(90deg, #00cc88, #0088ff);
         -webkit-background-clip: text;
@@ -36,7 +36,7 @@ st.markdown("""
 
 # ── HEADER ────────────────────────────────────────────────────────
 st.markdown('<p class="title-grad">🤖 Autonomous Python Coding Agent</p>', unsafe_allow_html=True)
-st.markdown("**Autonomous LangGraph Pipeline** · AST Validation · Automated Test Generation · ChromaDB Vector Memory · Self-Healing Debugger")
+st.markdown("**Autonomous LangGraph Pipeline** · AST Validation · Property-Based Fuzzing (`hypothesis`) · Latency Benchmarking · Self-Healing Debugger")
 st.divider()
 
 # ── SIDEBAR ───────────────────────────────────────────────────────
@@ -44,23 +44,26 @@ with st.sidebar:
     st.markdown("### ⚙️ Pipeline Nodes")
     st.markdown("""
 1. 📋 **Planner** — Technical specification blueprint
-2. 💻 **Coder** — Generates typed code (queries ChromaDB memory)
+2. 💻 **Coder** — Generates typed code (queries ChromaDB)
 3. 🌳 **AST Validator** — Pre-run syntax & import verification
 4. 🧬 **Test Generator** — Creates assert-based unit tests
 5. 🧪 **Tester** — Runs code & test suite in subprocess
-6. 🔧 **Debugger** — Self-heals & stores fixes in ChromaDB
-7. 📖 **Explainer** — Delivers documented solution
+6. 🎲 **Hypothesis** — Property-based randomized fuzzing
+7. ⚡ **Benchmarker** — Profiles execution latency across 1k runs
+8. 🔧 **Debugger** — Self-heals & stores fixes in ChromaDB
+9. 📖 **Explainer** — Delivers documented solution
     """)
     st.divider()
     st.markdown("### 🧠 Key Capabilities")
     st.markdown("""
 - **AST Pre-Validation**: Intercepts syntax bugs and hallucinated imports before runtime.
 - **Auto-Generated Tests**: Generates dedicated assertion suites covering edge cases.
+- **Property-Based Fuzzing**: Uses `hypothesis` to test hundreds of randomized inputs.
+- **Latency Profiling**: Profiles execution times with `timeit` to catch performance bottlenecks.
 - **Persistent Bug Memory**: ChromaDB stores `(error, fix)` patterns to prevent repeating mistakes.
-- **Autonomous Recovery**: Re-routes runtime failures through the debugger up to 3 times.
     """)
     st.divider()
-    st.markdown("Built with `LangGraph` · `Groq` · `ChromaDB` · `Streamlit`")
+    st.markdown("Built with `LangGraph` · `Groq` · `Hypothesis` · `ChromaDB` · `Streamlit`")
 
 
 # ── HELPERS ───────────────────────────────────────────────────────
@@ -76,18 +79,20 @@ def node_card(icon: str, name: str, status: str, detail: str = ""):
 
 def initial_state(task_text: str):
     return {
-        "task":            task_text,
-        "plan":            "",
-        "code":            "",
-        "test_result":     "",
-        "error":           "",
-        "fixed_code":      "",
-        "final_code":      "",
-        "explanation":     "",
-        "retries":         0,
-        "passed":          False,
-        "ast_valid":       False,
-        "generated_tests": "",
+        "task":              task_text,
+        "plan":              "",
+        "code":              "",
+        "test_result":       "",
+        "error":             "",
+        "fixed_code":        "",
+        "final_code":        "",
+        "explanation":       "",
+        "retries":           0,
+        "passed":            False,
+        "ast_valid":         False,
+        "generated_tests":   "",
+        "hypothesis_result": "",
+        "benchmark_ms":      0.0,
     }
 
 
@@ -147,9 +152,9 @@ if run_btn and task:
         st.markdown("#### 💬 Active Task")
         st.info(task)
 
-    with st.spinner("🤖 Agent is planning, validating AST, generating tests, and verifying code..."):
+    with st.spinner("🤖 Agent is planning, testing, fuzzing with Hypothesis, and benchmarking..."):
         try:
-            result = graph.invoke(initial_state(task), {"recursion_limit": 30})
+            result = graph.invoke(initial_state(task), {"recursion_limit": 35})
             success = True
         except Exception as e:
             st.error(f"❌ Agent execution error: {e}")
@@ -161,7 +166,11 @@ if run_btn and task:
         passed     = result.get("passed", False)
         ast_ok     = result.get("ast_valid", False)
         tests      = result.get("generated_tests", "")
+        hyp        = result.get("hypothesis_result", "")
+        bms        = result.get("benchmark_ms", 0.0)
         retries    = result.get("retries", 0)
+
+        hyp_status = "pass" if "✅" in hyp else ("skip" if "⚠️" in hyp else "skip")
 
         # Render Node Cards
         with col_status:
@@ -169,7 +178,9 @@ if run_btn and task:
             node_card("💻", "Coder",          "pass", f"{len(final_code.splitlines())} lines written")
             node_card("🌳", "AST Validator",  "pass" if ast_ok else "fail", "Syntax & imports valid" if ast_ok else "Syntax error")
             node_card("🧬", "Test Generator", "pass" if tests else "skip", f"{tests.count('def test_')} unit tests created")
-            node_card("🧪", "Tester",         "pass" if passed else "fail", "All tests passed" if passed else f"Failed ({retries} retries)")
+            node_card("🧪", "Tester",         "pass" if passed else "fail", "Unit tests passed" if passed else f"Failed ({retries} retries)")
+            node_card("🎲", "Hypothesis",     hyp_status, hyp[:35] if hyp else "Skipped")
+            node_card("⚡", "Benchmarker",    "pass" if bms > 0 else "skip", f"{bms:.2f}ms / 1k runs" if bms > 0 else "Skipped")
             if retries > 0:
                 node_card("🔧", "Debugger",   "pass" if passed else "fail", f"Attempted {retries} fix(es)")
             else:
@@ -179,11 +190,12 @@ if run_btn and task:
         # Summary Metrics
         st.divider()
         st.markdown("### 📈 Execution Summary")
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Execution Status", "✅ Success" if passed else "❌ Incomplete")
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Execution", "✅ Success" if passed else "❌ Incomplete")
         m2.metric("AST Syntax", "✅ Valid" if ast_ok else "❌ Failed")
-        m3.metric("Self-Healing Retries", f"{retries} / 3")
-        m4.metric("Code Size", f"{len(final_code.splitlines())} lines")
+        m3.metric("Latency (1k runs)", f"{bms:.2f}ms" if bms > 0 else "N/A")
+        m4.metric("Fuzz Testing", "✅ Passed" if "✅" in hyp else ("⚠️ Edge Found" if "⚠️" in hyp else "Skipped"))
+        m5.metric("Debug Retries", f"{retries} / 3")
 
         # Final Code
         st.divider()
@@ -207,6 +219,14 @@ if run_btn and task:
             else:
                 st.info("No terminal stdout was captured.")
 
+        with st.expander("🎲 View Hypothesis Fuzzing Results"):
+            if "✅" in hyp:
+                st.success(hyp)
+            elif "⚠️" in hyp:
+                st.warning(hyp)
+            else:
+                st.info("Hypothesis fuzzing skipped or not applicable.")
+
         # Explanation
         st.divider()
         st.markdown("### 📖 Explanation & Documentation")
@@ -228,7 +248,7 @@ elif run_btn and not task:
 st.divider()
 st.markdown(
     "<center style='color:#666;font-size:13px'>"
-    "Autonomous Python Coding Agent &nbsp;·&nbsp; Powered by LangGraph, Groq & ChromaDB"
+    "Autonomous Python Coding Agent &nbsp;·&nbsp; Powered by LangGraph, Groq, ChromaDB & Hypothesis"
     "</center>",
     unsafe_allow_html=True
 )

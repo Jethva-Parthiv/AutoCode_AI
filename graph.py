@@ -21,21 +21,27 @@ from langgraph.graph import StateGraph, END
 from state import State
 from nodes import (
     planner, coder, ast_validator, test_generator,
-    tester, debugger, explainer
+    tester, hypothesis_tester, performance_benchmarker,
+    debugger, explainer
 )
-from edges import route_after_ast, route_after_test
+from edges import (
+    route_after_ast, route_after_test,
+    route_after_hypothesis, route_after_benchmark
+)
 
 
 # ── BUILD GRAPH ───────────────────────────────────────────────────
 def build_graph():
     builder = StateGraph(State)
 
-    # 1. Register 7 Nodes
+    # 1. Register 9 Nodes
     builder.add_node("planner",        planner)
     builder.add_node("coder",          coder)
     builder.add_node("ast_validator",  ast_validator)
     builder.add_node("test_generator", test_generator)
     builder.add_node("tester",         tester)
+    builder.add_node("hypothesis",     hypothesis_tester)
+    builder.add_node("benchmark",      performance_benchmarker)
     builder.add_node("debugger",       debugger)
     builder.add_node("explainer",      explainer)
 
@@ -64,6 +70,23 @@ def build_graph():
         "tester",
         route_after_test,
         {
+            "hypothesis": "hypothesis",
+            "debugger":   "debugger"
+        }
+    )
+
+    builder.add_conditional_edges(
+        "hypothesis",
+        route_after_hypothesis,
+        {
+            "benchmark": "benchmark"
+        }
+    )
+
+    builder.add_conditional_edges(
+        "benchmark",
+        route_after_benchmark,
+        {
             "explainer": "explainer",
             "debugger":  "debugger"
         }
@@ -79,18 +102,20 @@ graph = build_graph()
 # ── INITIAL STATE HELPER ──────────────────────────────────────────
 def get_initial_state(task: str) -> dict:
     return {
-        "task":            task,
-        "plan":            "",
-        "code":            "",
-        "test_result":     "",
-        "error":           "",
-        "fixed_code":      "",
-        "final_code":      "",
-        "explanation":     "",
-        "retries":         0,
-        "passed":          False,
-        "ast_valid":       False,
-        "generated_tests": "",
+        "task":              task,
+        "plan":              "",
+        "code":              "",
+        "test_result":       "",
+        "error":             "",
+        "fixed_code":        "",
+        "final_code":        "",
+        "explanation":       "",
+        "retries":           0,
+        "passed":            False,
+        "ast_valid":         False,
+        "generated_tests":   "",
+        "hypothesis_result": "",
+        "benchmark_ms":      0.0,
     }
 
 
@@ -101,7 +126,7 @@ if __name__ == "__main__":
     print(f"🎯 Running Task: {test_task}")
     print("="*60)
 
-    result = graph.invoke(get_initial_state(test_task), {"recursion_limit": 30})
+    result = graph.invoke(get_initial_state(test_task), {"recursion_limit": 35})
 
     print(f"\n{'='*60}")
     print("💻 Final Code:")
@@ -109,7 +134,9 @@ if __name__ == "__main__":
     print(f"\n{'='*60}")
     print("📖 Explanation:")
     print(result.get("explanation"))
+    bms = result.get("benchmark_ms", 0.0)
     print(f"\n🌳 AST Valid:           {result.get('ast_valid', False)}")
-    print(f"🧬 Generated Tests:      {bool(result.get('generated_tests'))}")
+    print(f"🎲 Hypothesis:          {result.get('hypothesis_result', 'N/A')}")
+    print(f"⚡ Performance:         {bms:.2f}ms" if bms > 0 else "⚡ Performance:         Skipped")
     print(f"🔄 Total Debug Retries: {result.get('retries', 0)}")
     print(f"✅ Execution Passed:    {result.get('passed', False)}")

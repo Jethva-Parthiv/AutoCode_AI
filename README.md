@@ -1,14 +1,14 @@
 # 🤖 Autonomous Python Coding Agent
 
-> An autonomous, self-healing Python coding agent built using **LangGraph**, **Groq** (`openai/gpt-oss-120b`), **ChromaDB**, and **Streamlit**.
+> An autonomous, self-healing Python coding agent built using **LangGraph**, **Groq** (`openai/gpt-oss-120b`), **ChromaDB**, **Hypothesis**, and **Streamlit**.
 
 ---
 
 ## 🌟 Overview
 
-Writing code with a single LLM prompt often produces subtle syntax issues, hallucinated module imports, or runtime exceptions that require manual human intervention.
+Writing code with a single LLM prompt often produces subtle syntax issues, unhandled corner cases, or slow algorithmic bottlenecks.
 
-This project coordinates specialized nodes in a **LangGraph state machine** to plan, write, statically validate, auto-generate tests, execute, and explain Python code autonomously. It features **AST pre-validation** to catch errors before execution and **ChromaDB vector memory** to remember past bug fixes so the agent never repeats mistakes.
+This project coordinates specialized nodes in a **LangGraph state machine** to plan, write, statically validate, auto-generate unit tests, fuzz-test with randomized inputs, profile execution latency, and explain Python code autonomously.
 
 ---
 
@@ -38,9 +38,19 @@ This project coordinates specialized nodes in a **LangGraph state machine** to p
         │      ┌────────────────┐           (Fail)      │
         │      │  5. 🧪 Tester  ├───────────────────────┤
         │      └───────┬────────┘                       │
+        │              │ (Pass)                         │
+        │              ▼                                │
+        │      ┌────────────────┐                       │
+        │      │ 6. 🎲 Hypoth.  │                       │
+        │      └───────┬────────┘                       │
+        │              │                                │
+        │              ▼                                │
+        │      ┌────────────────┐ (Too Slow)            │
+        │      │ 7. ⚡ Benchmark├───────────────────────┤
+        │      └───────┬────────┘                       │
         │              │ (Pass)                         ▼
         │              │                        ┌───────────────┐
-        │              │                        │ 6. 🔧 Debugger│
+        │              │                        │ 8. 🔧 Debugger│
         │              │                        └───────┬───────┘
         │              │                                │ (Store fix in ChromaDB
         │              │                                │  & loop to AST Check)
@@ -48,7 +58,7 @@ This project coordinates specialized nodes in a **LangGraph state machine** to p
         │              │
         │              ▼
         │      ┌────────────────┐
-        └──────┤ 7. 📖 Explainer│
+        └──────┤ 9. 📖 Explainer│
                └───────┬────────┘
                        │
                        ▼
@@ -60,9 +70,11 @@ This project coordinates specialized nodes in a **LangGraph state machine** to p
 2. **💻 Coder**: Implements type-hinted, documented Python code, referencing ChromaDB memory for past fixes.
 3. **🌳 AST Validator**: Parses abstract syntax trees to detect syntax errors and hallucinated imports before code is run.
 4. **🧬 Test Generator**: Autonomously writes comprehensive assertion suites covering normal cases, edge cases, and boundaries.
-5. **🧪 Tester**: Executes the code and auto-generated tests in an isolated subprocess.
-6. **🔧 Debugger**: Diagnoses traceback errors, applies targeted patches, and indexes bug-fix pairs into ChromaDB.
-7. **📖 Explainer**: Formats final outputs and explains algorithmic complexity and usage.
+5. **🧪 Tester**: Executes code and unit tests in an isolated subprocess.
+6. **🎲 Hypothesis**: Runs property-based fuzz testing with randomized inputs to detect unexpected crashes or boundary regressions.
+7. **⚡ Benchmarker**: Profiles execution latency across 1,000 iterations using `timeit` to detect performance bottlenecks.
+8. **🔧 Debugger**: Diagnoses traceback errors, applies targeted patches, and indexes bug-fix pairs into ChromaDB.
+9. **📖 Explainer**: Formats final outputs and explains algorithmic complexity and performance characteristics.
 
 ---
 
@@ -115,8 +127,8 @@ python graph.py
 ├── app.py            # Streamlit interactive web dashboard
 ├── graph.py          # LangGraph graph builder and orchestration
 ├── nodes.py          # Implementations of agent nodes & ChromaDB memory
-├── edges.py          # Conditional routing logic (AST & test evaluation)
+├── edges.py          # Conditional routing logic (AST, tests, benchmarks)
 ├── state.py          # TypedDict schema defining graph state
-├── requirements.txt  # Project dependencies (including ChromaDB)
+├── requirements.txt  # Project dependencies (ChromaDB & Hypothesis)
 └── README.md         # Project documentation
 ```

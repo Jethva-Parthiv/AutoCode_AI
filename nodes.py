@@ -6,6 +6,7 @@ import re
 import hashlib
 import subprocess
 import importlib.util
+import tempfile
 
 from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -110,7 +111,6 @@ def ast_validator(state: State):
             "error": f"SyntaxError at line {e.lineno}: {e.msg}"
         }
 
-    # Detect unavailable or hallucinated imports before running subprocess
     hallucinated_imports = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -256,7 +256,137 @@ def tester(state: State):
 
 
 # ──────────────────────────────────────────────────────────────────
-# NODE 6 — DEBUGGER
+# NODE 6 — HYPOTHESIS TESTER (Property-Based Fuzzing)
+# ──────────────────────────────────────────────────────────────────
+def hypothesis_tester(state: State):
+    """Executes property-based randomized fuzzing using Hypothesis."""
+    print("\n🎲 [Hypothesis] Running property-based fuzz testing...")
+    code = state["fixed_code"] if state.get("fixed_code") else state["code"]
+    hypothesis_result = "Skipped"
+
+    try:
+        response = llm.invoke([
+            SystemMessage(content="""You are a Hypothesis property-based testing expert.
+Return ONLY runnable Python code — no markdown, no backticks."""),
+            HumanMessage(content=f"""
+Write Hypothesis property tests for this code:
+TASK: {state['task']}
+
+CODE:
+{code}
+
+Rules:
+- Copy function definitions inline
+- Use: from hypothesis import given, settings, strategies as st
+- DO NOT use unittest or sys
+- Call test functions directly at the bottom
+- Keep to 2 concise property tests with `@settings(max_examples=50)`
+Return ONLY complete runnable Python code:
+""")
+        ])
+
+        hyp_code = response.content
+        hyp_code = re.sub(r"^```(?:python)?\n?", "", hyp_code, flags=re.MULTILINE)
+        hyp_code = re.sub(r"```$", "", hyp_code, flags=re.MULTILINE)
+        hyp_code = hyp_code.strip()
+
+        result = subprocess.run(
+            ["python", "-c", hyp_code],
+            capture_output=True,
+            text=True,
+            timeout=25
+        )
+
+        if result.returncode == 0:
+            print("✅ [Hypothesis] Property-based tests passed with random inputs!")
+            hypothesis_result = "✅ Property-based tests passed with randomized inputs"
+        else:
+            err = result.stderr[:200]
+            print(f"⚠️ [Hypothesis] Edge case detected: {err[:80]}")
+            hypothesis_result = f"⚠️ Edge case found: {err}"
+
+    except subprocess.TimeoutExpired:
+        hypothesis_result = "⚠️ Timed out — possible infinite loop on edge input"
+    except Exception as e:
+        hypothesis_result = f"⚠️ Skipped: {str(e)[:80]}"
+
+    return {"hypothesis_result": hypothesis_result}
+
+
+# ──────────────────────────────────────────────────────────────────
+# NODE 7 — PERFORMANCE BENCHMARKER
+# ──────────────────────────────────────────────────────────────────
+def performance_benchmarker(state: State):
+    """Profiles function execution latency across 1,000 iterations using timeit."""
+    print("\n⚡ [Benchmarker] Profiling execution performance...")
+    code = state["fixed_code"] if state.get("fixed_code") else state["code"]
+
+    try:
+        tree = ast.parse(code)
+        fn_names = [
+            n.name for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and not n.name.startswith("_")
+        ]
+    except SyntaxError:
+        fn_names = []
+
+    if not fn_names:
+        print("⚡ [Benchmarker] No benchmarkable function found — skipped.")
+        return {"benchmark_ms": 0.0}
+
+    fn_name = fn_names[0]
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False, encoding="utf-8") as tmp:
+            tmp.write(code)
+            tmp.write("\n\n")
+            tmp.write(
+                "import timeit as _t\n"
+                f"_f = {fn_name}\n"
+                "_ran = False\n"
+                "for _call in [lambda: _f(100), lambda: _f('hello'), "
+                "lambda: _f([1,2,3,4,5]), lambda: _f('racecar'), lambda: _f(10)]:\n"
+                "    try:\n"
+                "        _ms = _t.timeit(_call, number=1000) * 1000\n"
+                "        print('BENCHMARK:' + str(round(_ms, 2)) + 'ms')\n"
+                "        _ran = True\n"
+                "        break\n"
+                "    except Exception:\n"
+                "        continue\n"
+                "if not _ran:\n"
+                "    print('BENCHMARK:skipped')\n"
+            )
+            tmp_path = tmp.name
+
+        result = subprocess.run(
+            ["python", tmp_path],
+            capture_output=True,
+            text=True,
+            timeout=15
+        )
+        output = result.stdout + result.stderr
+        match = re.search(r"BENCHMARK:([\d.]+)ms", output)
+        if match:
+            ms = float(match.group(1))
+            print(f"⚡ [Benchmarker] Latency: {ms:.2f}ms per 1000 runs")
+            if ms > 5000:
+                return {
+                    "benchmark_ms": ms,
+                    "error": f"Execution too slow: {ms:.0f}ms. Optimize algorithm.",
+                    "passed": False
+                }
+            return {"benchmark_ms": ms}
+        return {"benchmark_ms": 0.0}
+    except Exception as e:
+        print(f"⚠️ [Benchmarker] Profiling error: {e}")
+        return {"benchmark_ms": 0.0}
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+# ──────────────────────────────────────────────────────────────────
+# NODE 8 — DEBUGGER
 # ──────────────────────────────────────────────────────────────────
 def debugger(state: State):
     """Diagnoses errors, patches code, and records fixes into ChromaDB."""
@@ -285,7 +415,6 @@ Fix the issue completely. Return only complete working Python code:
     fixed = re.sub(r"```$", "", fixed, flags=re.MULTILINE)
     fixed = fixed.strip()
 
-    # Store bug-fix pair in ChromaDB vector memory for future recall
     try:
         stable_id = hashlib.md5(state["error"].encode()).hexdigest()[:8]
         memory_collection.add(
@@ -303,12 +432,15 @@ Fix the issue completely. Return only complete working Python code:
 
 
 # ──────────────────────────────────────────────────────────────────
-# NODE 7 — EXPLAINER
+# NODE 9 — EXPLAINER
 # ──────────────────────────────────────────────────────────────────
 def explainer(state: State):
     """Formats final verified code and provides documentation and complexity analysis."""
     print("\n📖 [Explainer] Generating final documentation...")
     code = state["fixed_code"] if state.get("fixed_code") else state["code"]
+
+    bms = state.get("benchmark_ms", 0.0)
+    perf_note = f"Execution Latency: {bms:.2f}ms per 1,000 iterations." if bms > 0 else ""
 
     response = llm.invoke([
         SystemMessage(content="""You are a senior technical writer and Python educator.
@@ -321,6 +453,9 @@ Final Code:
 
 Execution Output:
 {state.get('test_result', 'N/A')}
+
+Performance:
+{perf_note}
 
 Explain this solution clearly.
 """)
