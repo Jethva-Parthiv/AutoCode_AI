@@ -14,47 +14,47 @@ This project coordinates **13 specialized agents** organized as a state machine 
 
 ## 🏗️ Architecture (13-Node Graph)
 
-```
-               [ User Task ]
-                     │
-                     ▼
-             1. 📋 Planner
-                     │
-                     ▼
-             2. 💻 Coder  ◄───────────────┐ (Feedback loop)
-                     │                    │
-                     ▼                    │
-             3. 🌳 AST Validator ─(Fail)──► 8. 🔧 Debugger
-                     │ (Pass)             │      │
-                     ▼                    │      │ (Store fix in ChromaDB
-             4. 🧬 Test Generator         │      │  & re-validate AST)
-                     │                    │      ▼
-                     ▼                    │
-             5. 🧪 Tester ────────(Fail)──┘
-                     │ (Pass)
-                     ▼
-             6. 🎲 Hypothesis (Property-based tests)
-                     │
-                     ▼
-             7. ⚡ Benchmarker (Latency profiling)
-                     │
-                     ▼
-             9. 🔒 Security Auditor ───(Fail)───┐
-                     │ (Pass)                   │
-                     ▼                          │
-            10. 📊 Complexity Judge ───(Fail)───┼─► Re-route
-                     │ (Pass)                   │   to Coder
-                     ▼                          │
-            11. 🪞 Self Reflection ────(Fail)───┘
-                     │ (Approved)
-                     ▼
-            12. ✨ Reviewer (Polishing & type hints)
-                     │
-                     ▼
-            13. 📖 Explainer (Final documentation)
-                     │
-                     ▼
-               [ Final Output ]
+```mermaid
+flowchart TD
+    Start([User Task]) --> Planner["1. 📋 Planner"]
+    Planner --> Coder["2. 💻 Coder"]
+
+    subgraph Phase1 ["Phase 1: Code Synthesis & Static Check"]
+        Coder --> AST{"3. 🌳 AST Validator"}
+        AST -- "Valid" --> TestGen["4. 🧬 Test Generator"]
+        AST -- "Syntax / Import Error" --> Debugger["8. 🔧 Debugger"]
+    end
+
+    subgraph Phase2 ["Phase 2: Execution & Self-Healing"]
+        TestGen --> Tester{"5. 🧪 Tester"}
+        Tester -- "Tests Failed" --> Debugger
+        Debugger -- "Re-validate Patch" --> AST
+        Tester -- "Tests Passed" --> Hypothesis["6. 🎲 Hypothesis Tester"]
+    end
+
+    subgraph Phase3 ["Phase 3: Fuzzing & Benchmarking"]
+        Hypothesis --> Benchmark{"7. ⚡ Benchmarker"}
+        Benchmark -- "Too Slow" --> Debugger
+        Benchmark -- "Pass" --> Security{"9. 🔒 Security Auditor"}
+    end
+
+    subgraph Phase4 ["Phase 4: Governance & Delivery"]
+        Security -- "Security Risk" --> Coder
+        Security -- "Pass" --> Complexity{"10. 📊 Complexity Judge"}
+        Complexity -- "Too Complex" --> Coder
+        Complexity -- "Pass" --> Reflection{"11. 🪞 Self Reflection"}
+        Reflection -- "Needs Revision" --> Coder
+        Reflection -- "Approved" --> Reviewer["12. ✨ Reviewer"]
+        Reviewer --> Explainer["13. 📖 Explainer"]
+    end
+
+    Explainer --> EndNode([Verified Python Output])
+
+    subgraph Memory ["Vector Memory"]
+        Chroma[("🧠 ChromaDB (bug_fixes)")]
+    end
+    Debugger -. "Save (Error, Fix)" .-> Chroma
+    Chroma -. "Retrieve Past Fixes" .-> Coder
 ```
 
 ---
@@ -130,11 +130,28 @@ python graph.py
 
 ## 📁 Repository Structure
 ```
-├── app.py            # Streamlit interactive web dashboard
-├── graph.py          # LangGraph graph builder and orchestration
-├── nodes.py          # Implementations of all 13 agent nodes & ChromaDB memory
-├── edges.py          # Conditional routing logic & retry counters
-├── state.py          # TypedDict schema defining graph state
-├── requirements.txt  # Project dependencies
-└── README.md         # Project documentation
+├── app.py                  # Streamlit interactive web dashboard
+├── graph.py                # LangGraph graph builder and orchestration
+├── edges.py                # Conditional routing logic & retry counters
+├── state.py                # TypedDict schema defining graph state
+├── config.py               # Shared LLM & ChromaDB configuration
+│
+├── nodes/                  # Package containing all 13 specialized pipeline nodes
+│   ├── __init__.py         # Package exports
+│   ├── planner.py          # Node 1: Task decomposition & planning
+│   ├── coder.py            # Node 2: Code synthesis & memory recall
+│   ├── ast_validator.py    # Node 3: Static syntax & import validation
+│   ├── test_generator.py   # Node 4: Assert-based test suite synthesis
+│   ├── tester.py           # Node 5: Subprocess execution sandbox
+│   ├── hypothesis.py       # Node 6: Property-based fuzz testing
+│   ├── benchmark.py        # Node 7: Latency profiling (1k runs via timeit)
+│   ├── debugger.py         # Node 8: Self-healing bug repair & memory storage
+│   ├── security.py         # Node 9: Static vulnerability & secret auditing
+│   ├── complexity.py       # Node 10: Complexity scoring & nesting guard
+│   ├── reflection.py       # Node 11: Senior engineer critique (1-10)
+│   ├── reviewer.py         # Node 12: Code polishing & docstrings
+│   └── explainer.py        # Node 13: Final documentation delivery
+│
+├── requirements.txt        # Project dependencies
+└── README.md               # Project documentation
 ```
