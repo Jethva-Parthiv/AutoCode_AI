@@ -1,6 +1,6 @@
 # 🤖 Autonomous Python Coding Agent
 
-> An end-to-end autonomous, self-healing Python software engineering agent built using **LangGraph**, **Groq** (`openai/gpt-oss-120b`), **ChromaDB**, **Hypothesis**, and **Streamlit**.
+> An end-to-end autonomous, self-healing Python software engineering agent built using **LangGraph**, **Portkey** (`ChatOpenAI` gateway), **ChromaDB**, **Hypothesis**, and **Streamlit**.
 
 ---
 
@@ -88,7 +88,7 @@ flowchart TD
 
 ### 1. Prerequisites
 - Python 3.10+
-- A [Groq API Key](https://console.groq.com)
+- A [Portkey API Key](https://app.portkey.ai) and optional Virtual Key
 
 ### 2. Setup Virtual Environment
 ```bash
@@ -107,7 +107,9 @@ pip install -r requirements.txt
 ### 4. Configure Environment Variables
 Create a `.env` file in the project root:
 ```env
-GROQ_API_KEY=your_groq_api_key_here
+PORTKEY_API_KEY=your_portkey_api_key_here
+PORTKEY_VIRTUAL_KEY=your_portkey_virtual_key_here
+PORTKEY_MODEL=gpt-4o
 ```
 
 ---

@@ -12,14 +12,6 @@ except ImportError:
         "Run `pip install python-dotenv` then try again."
     )
 
-_groq_key = os.environ.get("GROQ_API_KEY")
-if not _groq_key:
-    raise RuntimeError(
-        "GROQ_API_KEY is not set. Add GROQ_API_KEY=your_key to your .env file "
-        "(in the same folder as main.py), or `export GROQ_API_KEY=your_key` "
-        "before starting the app."
-    )
-os.environ["GROQ_API_KEY"] = _groq_key
 
 from langgraph.graph import StateGraph, END
 

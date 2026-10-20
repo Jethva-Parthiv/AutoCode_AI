@@ -2,24 +2,43 @@
 
 import os
 from dotenv import load_dotenv
-from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
 import chromadb
 
 load_dotenv()
 
-# ── LLM INSTANCE ──────────────────────────────────────────────────
-_groq_key = os.environ.get("GROQ_API_KEY")
-if not _groq_key:
+# ── PORTKEY CONFIGURATION ─────────────────────────────────────────
+portkey_api_key = os.environ.get("PORTKEY_API_KEY")
+if not portkey_api_key:
     raise RuntimeError(
-        "GROQ_API_KEY is not set. Please add GROQ_API_KEY=your_key to your .env file."
+        "PORTKEY_API_KEY is not set. Please add PORTKEY_API_KEY=your_key to your .env file."
     )
 
-llm = ChatGroq(
-    model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
-    temperature=0
+default_headers = {
+    "x-portkey-api-key": portkey_api_key,
+}
+
+# Optional Config ID
+
+
+portkey_config_id = os.environ.get("PORTKEY_CHAT_CONFIG_ID")
+if portkey_config_id:
+    default_headers["x-portkey-config"] = portkey_config_id
+
+# Target Model (defaults to gpt-4o or env override)
+model_name = (
+    os.environ.get("PORTKEY_CHAT_MODEL")
+    or "gemini-3.5-flash-lite"
+)
+
+llm = ChatOpenAI(
+    model=model_name,
+    base_url="https://api.portkey.ai/v1",
+    api_key=portkey_api_key,
+    default_headers=default_headers,
+    temperature=0,
 )
 
 # ── CHROMADB VECTOR MEMORY ────────────────────────────────────────
 chroma_client = chromadb.Client()
 memory_collection = chroma_client.get_or_create_collection("bug_fixes")
-

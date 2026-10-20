@@ -2,6 +2,9 @@
 import streamlit as st
 import os
 import sys
+from dotenv import load_dotenv
+
+load_dotenv()
 
 st.set_page_config(
     page_title="Autonomous Python Coding Agent",
@@ -66,7 +69,7 @@ with st.sidebar:
 - **Separate retry counters** per node
     """)
     st.divider()
-    st.markdown("Built with `LangGraph` · `Groq` · `ChromaDB`")
+    st.markdown("Built with `LangGraph` · `Portkey` · `ChromaDB`")
 
 # ── HELPERS ───────────────────────────────
 def node_card(icon, name, status, detail=""):
@@ -266,7 +269,7 @@ elif run_btn and not task:
 st.divider()
 st.markdown(
     "<center style='color:#555'>"
-    "LangGraph + Groq + ChromaDB &nbsp;·&nbsp; </center>",
+    "LangGraph + Portkey + ChromaDB &nbsp;·&nbsp; </center>",
     unsafe_allow_html=True
 )
 

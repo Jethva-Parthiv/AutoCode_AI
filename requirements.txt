@@ -1,6 +1,6 @@
 streamlit>=1.35.0
 langgraph>=0.2.0
-langchain-groq>=0.1.6
+langchain-openai>=0.1.25,<0.2
 langchain-core>=0.2.27,<0.3
 chromadb>=0.5.5
 hypothesis>=6.100.0
