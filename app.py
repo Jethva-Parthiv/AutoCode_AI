@@ -1,4 +1,4 @@
-# app.py — Streamlit UI for Autonomous Python Coding Agent
+# app.py — Streamlit UI for AutoCode_AI
 import streamlit as st
 import os
 import sys
@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 st.set_page_config(
-    page_title="Autonomous Python Coding Agent",
+    page_title="AutoCode_AI — Autonomous Coding Agent",
     page_icon="🤖",
     layout="wide"
 )
@@ -36,8 +36,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ── HEADER ────────────────────────────────
-st.markdown('<p class="title-grad">🤖 Autonomous Python Coding Agent</p>', unsafe_allow_html=True)
-st.markdown("**13-node LangGraph pipeline** · AST Validation · Property Testing · Security Audit · Self Reflection")
+st.markdown('<p class="title-grad">🤖 AutoCode_AI</p>', unsafe_allow_html=True)
+st.markdown("**AutoCode_AI** · 13-Node LangGraph Pipeline · AST Validation · Property Testing · Security Audit · Self Reflection")
 st.divider()
 
 # ── SIDEBAR ───────────────────────────────
@@ -269,7 +269,7 @@ elif run_btn and not task:
 st.divider()
 st.markdown(
     "<center style='color:#555'>"
-    "LangGraph + Portkey + ChromaDB &nbsp;·&nbsp; </center>",
+    "AutoCode_AI &nbsp;·&nbsp; LangGraph + Portkey + ChromaDB &nbsp;·&nbsp; </center>",
     unsafe_allow_html=True
 )
 

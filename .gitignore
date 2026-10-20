@@ -1,4 +1,5 @@
 .env
 .venv/
+.hypothesis/
 __pycache__/
 *.pyc

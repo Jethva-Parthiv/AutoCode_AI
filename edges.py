@@ -1,4 +1,4 @@
-# edges.py — Conditional edge routing for Autonomous Python Coding Agent
+# edges.py — Conditional edge routing for AutoCode_AI
 
 from langgraph.graph import END
 from state import State

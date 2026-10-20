@@ -1,4 +1,4 @@
-# config.py — Shared Configuration, LLM & Memory Clients
+# config.py — Shared Configuration, LLM & Memory Clients for AutoCode_AI
 
 import os
 from dotenv import load_dotenv
@@ -32,7 +32,6 @@ model_name = (
 )
 
 llm = ChatOpenAI(
-    model=model_name,
     base_url="https://api.portkey.ai/v1",
     api_key=portkey_api_key,
     default_headers=default_headers,

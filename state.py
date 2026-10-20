@@ -1,5 +1,5 @@
 
-# state.py — Shared State for Autonomous Python Coding Agent
+# state.py — Shared State for AutoCode_AI
 
 from typing import TypedDict # pyhton class that lets us to define dictionary with specific key names 
 

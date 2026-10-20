@@ -1,5 +1,5 @@
 
-# graph.py — Graph builder for Autonomous Python Coding Agent
+# graph.py — Graph builder for AutoCode_AI
 
 import os
 
